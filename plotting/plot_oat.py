@@ -8,10 +8,12 @@ import numpy as np
 import pandas as pd
 
 REGIME_STYLES = {
-    ("none", False): {"label": "Native (No-Wind)", "color": "#2b5c8f", "ls": "--", "marker": "o"},
-    ("rho", False):  {"label": "Rho (No-Wind)",    "color": "#1b9e77", "ls": "--", "marker": "s"},
-    ("none", True):  {"label": "Native (Wind)",    "color": "#d95f02", "ls": "-",  "marker": "^"},
-    ("rho", True):   {"label": "Rho (Wind)",       "color": "#b2182b", "ls": "-",  "marker": "D"},
+    ("none", False):     {"label": "Native",             "color": "#2b5c8f", "ls": "--", "marker": "o"},
+    ("rho", False):      {"label": r"Rho $\tau=1$",      "color": "#1b9e77", "ls": "--", "marker": "s"},
+    ("rho_tau0", False): {"label": r"Rho $\tau=0$",      "color": "#7570b3", "ls": ":",  "marker": "P"},
+    ("none", True):      {"label": "Native (Wind)",      "color": "#d95f02", "ls": "-",  "marker": "^"},
+    ("rho", True):       {"label": r"Rho $\tau=1$ (Wind)", "color": "#b2182b", "ls": "-",  "marker": "D"},
+    ("rho_tau0", True):  {"label": r"Rho $\tau=0$ (Wind)", "color": "#e7298a", "ls": "-.", "marker": "X"},
 }
 
 PRETTY_SUBFORMULAS = {
@@ -28,15 +30,22 @@ METRIC_LABELS = {
 }
 
 
-def get_active_styles(trained: str) -> dict:
+def get_active_styles(trained: str, include_tau0: bool = True) -> dict:
+    styles = REGIME_STYLES
+    if not include_tau0:
+        styles = {k: v for k, v in styles.items() if k[0] != "rho_tau0"}
     if trained == "wind":
-        return {k: v for k, v in REGIME_STYLES.items() if k[1] is True}
+        return {k: v for k, v in styles.items() if k[1] is True}
     if trained == "no_wind":
-        return {k: v for k, v in REGIME_STYLES.items() if k[1] is False}
-    return REGIME_STYLES
+        return {k: v for k, v in styles.items() if k[1] is False}
+    return styles
 
 
-def load_stresstest_results(root_dir: str) -> pd.DataFrame:
+def load_stresstest_results(
+    root_dir: str,
+    mode_filter: str | None = None,
+    mode_override: str | None = None,
+) -> pd.DataFrame:
     pattern = os.path.join(root_dir, "seed_*", "*.json")
     files = sorted(glob.glob(pattern))
     if not files:
@@ -51,11 +60,14 @@ def load_stresstest_results(root_dir: str) -> pd.DataFrame:
             data = json.load(f)
 
         cfg = data["config"]
-        info = data["history"][0]
+        mode = cfg["REWARD_MODE"]
+        if mode_filter is not None and mode != mode_filter:
+            continue
 
+        info = data["history"][0]
         row = {
             "seed": cfg["SEED"],
-            "mode": cfg["REWARD_MODE"],
+            "mode": mode_override if mode_override is not None else mode,
             "wind_trained": wind_trained,
             "n_agents": cfg["NUM_AGENTS"],
             "tau_flock": cfg.get("TAU_FLOCK", 1),
@@ -77,7 +89,8 @@ def print_config_summary(df_tau: pd.DataFrame, base_tau: int, styles: dict = REG
     active_keys = set(styles.keys())
     df_filtered = df_tau[df_tau.apply(lambda r: (r["mode"], r["wind_trained"]) in active_keys, axis=1)].copy()
     df_filtered["policy"] = df_filtered.apply(
-        lambda r: styles[(r["mode"], r["wind_trained"])]["label"], axis=1
+        lambda r: styles[(r["mode"], r["wind_trained"])]["label"].replace("$", "").replace(r"\tau", "τ"),
+        axis=1,
     )
 
     group_cols = ["n_agents", "wind_strength", "wind_gust", "policy"]
@@ -95,9 +108,9 @@ def print_config_summary(df_tau: pd.DataFrame, base_tau: int, styles: dict = REG
         .reset_index()
     )
 
-    print(f"\n==================== Stress-Test Summary (τ = {base_tau}) ====================")
+    print(f"\n==================== Stress-Test Summary (Eval τ = {base_tau}) ====================")
     header = (
-        f"{'N':>3} | {'Wind':>5} | {'Gust':>5} | {'Policy':<16} | {'Seeds':>5} | "
+        f"{'N':>3} | {'Wind':>5} | {'Gust':>5} | {'Policy':<18} | {'Seeds':>5} | "
         f"{'Pass Rate':>15} | {'Native Return':>17} | {'Robustness (ρ)':>17}"
     )
     print(header)
@@ -116,7 +129,7 @@ def print_config_summary(df_tau: pd.DataFrame, base_tau: int, styles: dict = REG
 
         print(
             f"{int(row['n_agents']):>3} | {row['wind_strength']:>5.2f} | {row['wind_gust']:>5.2f} | "
-            f"{row['policy']:<16} | {int(row['seeds']):>5} | {pass_str:>15} | {ret_str:>17} | {rho_str:>17}"
+            f"{row['policy']:<18} | {int(row['seeds']):>5} | {pass_str:>15} | {ret_str:>17} | {rho_str:>17}"
         )
     print("=" * len(header) + "\n")
 
@@ -157,12 +170,14 @@ def plot_oat_metric(
 ):
     """1x3 OAT plot for a single scalar metric (pass_rate, return_mean, or rho_mean)."""
     slices = _oat_slices(df_tau, base_n, base_wind, base_gust)
-    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.0), sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.2), sharey=True, constrained_layout=True)
 
     for ax, (col, xlabel, subtitle, sliced) in zip(axes, slices):
         x_vals = sorted(sliced[col].unique())
         for (mode, wt), style in styles.items():
             sub = sliced[(sliced["mode"] == mode) & (sliced["wind_trained"] == wt)]
+            if sub.empty:
+                continue
             stats = sub.groupby(col)[metric].agg(["mean", "std"]).reindex(x_vals)
             y, e = stats["mean"].values, stats["std"].values
 
@@ -172,24 +187,24 @@ def plot_oat_metric(
                 color=style["color"],
                 linestyle=style["ls"],
                 marker=style["marker"],
-                linewidth=2.2,
-                markersize=7,
+                linewidth=2.5,
+                markersize=8,
             )
             ax.fill_between(x_vals, y - e, y + e, color=style["color"], alpha=0.14)
 
-        ax.set_title(subtitle, fontsize=11.5, fontweight="bold")
-        ax.set_xlabel(xlabel, fontsize=12, fontweight="bold")
+        ax.set_title(subtitle, fontsize=14.5, fontweight="bold")
+        ax.set_xlabel(xlabel, fontsize=15, fontweight="bold")
         ax.set_xticks(x_vals)
         ax.grid(True, alpha=0.35)
-        ax.tick_params(labelsize=10)
+        ax.tick_params(labelsize=13)
 
-    axes[0].set_ylabel(METRIC_LABELS.get(metric, metric), fontsize=13, fontweight="bold")
+    axes[0].set_ylabel(METRIC_LABELS.get(metric, metric), fontsize=16, fontweight="bold")
     if metric == "pass_rate":
         axes[0].set_ylim(-0.02, 1.05)
-    axes[-1].legend(loc="best", fontsize=10, frameon=True)
+    axes[-1].legend(loc="best", fontsize=13.5, frameon=True)
     fig.suptitle(
-        f"One-at-a-Time Effects: {METRIC_LABELS.get(metric, metric)} (τ = {base_tau}, Mean ± Seed Std)",
-        fontsize=14.5,
+        f"One-at-a-Time Effects: {METRIC_LABELS.get(metric, metric)} (Eval τ = {base_tau}, Mean ± Seed Std)",
+        fontsize=17.5,
         fontweight="bold",
     )
     plt.savefig(save_path, dpi=200, bbox_inches="tight")
@@ -220,7 +235,7 @@ def plot_oat_subformulas(
     slices = _oat_slices(df_tau, base_n, base_wind, base_gust)
     fig, axes = plt.subplots(
         len(slices), len(fail_cols),
-        figsize=(4.8 * len(fail_cols), 3.8 * len(slices)),
+        figsize=(5.0 * len(fail_cols), 4.0 * len(slices)),
         sharey=True,
         squeeze=False,
         constrained_layout=True,
@@ -232,6 +247,8 @@ def plot_oat_subformulas(
             ax = axes[r, c]
             for (mode, wt), style in styles.items():
                 sub = sliced[(sliced["mode"] == mode) & (sliced["wind_trained"] == wt)]
+                if sub.empty:
+                    continue
                 stats = sub.groupby(col)[fcol].agg(["mean", "std"]).reindex(x_vals)
                 y, e = stats["mean"].values, stats["std"].values
 
@@ -241,8 +258,8 @@ def plot_oat_subformulas(
                     color=style["color"],
                     linestyle=style["ls"],
                     marker=style["marker"],
-                    linewidth=2.0,
-                    markersize=6.5,
+                    linewidth=2.3,
+                    markersize=7.5,
                 )
                 ax.fill_between(
                     x_vals,
@@ -253,27 +270,27 @@ def plot_oat_subformulas(
                 )
 
             if r == 0:
-                ax.set_title(PRETTY_SUBFORMULAS.get(fcol, fcol.replace("fail_", "")), fontsize=12.5, fontweight="bold")
+                ax.set_title(PRETTY_SUBFORMULAS.get(fcol, fcol.replace("fail_", "")), fontsize=15.5, fontweight="bold")
             if c == 0:
-                ax.set_ylabel(f"{subtitle}\n\nFailure Rate [0, 1]", fontsize=10.5, fontweight="bold")
-            ax.set_xlabel(xlabel, fontsize=11, fontweight="bold")
+                ax.set_ylabel(f"{subtitle}\n\nFailure Rate [0, 1]", fontsize=13.5, fontweight="bold")
+            ax.set_xlabel(xlabel, fontsize=14, fontweight="bold")
             ax.set_xticks(x_vals)
             ax.set_ylim(-0.02, 1.05)
             ax.grid(True, alpha=0.35)
-            ax.tick_params(labelsize=9.5)
+            ax.tick_params(labelsize=12.5)
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
         handles, labels,
         loc="upper center",
         bbox_to_anchor=(0.5, 1.04),
-        ncol=len(styles),
-        fontsize=11,
+        ncol=min(len(handles), 3),
+        fontsize=14,
         frameon=True,
     )
     fig.suptitle(
-        f"One-at-a-Time Sub-Formula Violations (τ = {base_tau}, Mean ± Seed Std)",
-        fontsize=15,
+        f"One-at-a-Time Sub-Formula Violations (Eval τ = {base_tau}, Mean ± Seed Std)",
+        fontsize=18,
         fontweight="bold",
         y=1.08,
     )
@@ -284,11 +301,16 @@ def plot_oat_subformulas(
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="One-at-a-Time (OAT) stress-test plots")
-    p.add_argument("--results", default="results/flocking", help="RESULTS_DIR of the flocking runs")
+    p.add_argument("--results", default="results/flocking", help="RESULTS_DIR of the tau=1 flocking runs")
+    p.add_argument(
+        "--mdp-results",
+        default="results/MDP_flocking",
+        help="RESULTS_DIR of the tau=0 (MDP) flocking runs (only rho policies are loaded; pass '' to skip)",
+    )
     p.add_argument("--base-n", type=int, default=3, help="Default swarm size")
     p.add_argument("--base-wind", type=float, default=0.17, help="Default wind strength")
     p.add_argument("--base-gust", type=float, default=0.17, help="Default wind gust strength")
-    p.add_argument("--base-tau", type=int, default=1, help="Fixed tau_flock value")
+    p.add_argument("--base-tau", type=int, default=1, help="Fixed evaluation tau_flock value")
     p.add_argument(
         "--trained",
         choices=["both", "wind", "no_wind"],
@@ -297,15 +319,27 @@ if __name__ == "__main__":
     )
     a = p.parse_args()
 
-    styles = get_active_styles(a.trained)
-    suffix = "" if a.trained == "both" else f"_{a.trained}"
-    out_dir = os.path.join(a.results, "comparison", f"stresstest_oat{suffix}")
-    os.makedirs(out_dir, exist_ok=True)
+    dfs = [load_stresstest_results(os.path.join(a.results, "stresstest"))]
+    include_tau0 = False
+    if a.mdp_results:
+        mdp_dir = os.path.join(a.mdp_results, "stresstest")
+        if os.path.isdir(mdp_dir):
+            mdp_df = load_stresstest_results(mdp_dir, mode_filter="rho", mode_override="rho_tau0")
+            if not mdp_df.empty:
+                dfs.append(mdp_df)
+                include_tau0 = True
+        else:
+            print(f"[Warning] MDP stresstest dir not found at {mdp_dir}; skipping tau=0 policy.")
 
-    raw_df = load_stresstest_results(os.path.join(a.results, "stresstest"))
+    raw_df = pd.concat(dfs, ignore_index=True)
     df_tau = raw_df[raw_df["tau_flock"] == a.base_tau].copy()
     if df_tau.empty:
         raise ValueError(f"No stress-test results found with tau_flock == {a.base_tau}")
+
+    styles = get_active_styles(a.trained, include_tau0=include_tau0)
+    suffix = "" if a.trained == "both" else f"_{a.trained}"
+    out_dir = os.path.join(a.results, "comparison", f"stresstest_oat{suffix}")
+    os.makedirs(out_dir, exist_ok=True)
 
     print_config_summary(df_tau, base_tau=a.base_tau, styles=styles)
 
