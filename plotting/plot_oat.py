@@ -8,12 +8,12 @@ import numpy as np
 import pandas as pd
 
 REGIME_STYLES = {
-    ("none", False):     {"label": "Native",             "color": "#2b5c8f", "ls": "--", "marker": "o"},
-    ("rho", False):      {"label": r"Rho $\tau=1$",      "color": "#1b9e77", "ls": "--", "marker": "s"},
-    ("rho_tau0", False): {"label": r"Rho $\tau=0$",      "color": "#7570b3", "ls": ":",  "marker": "P"},
-    ("none", True):      {"label": "Native (Wind)",      "color": "#d95f02", "ls": "-",  "marker": "^"},
-    ("rho", True):       {"label": r"Rho $\tau=1$ (Wind)", "color": "#b2182b", "ls": "-",  "marker": "D"},
-    ("rho_tau0", True):  {"label": r"Rho $\tau=0$ (Wind)", "color": "#e7298a", "ls": "-.", "marker": "X"},
+    ("none", False):     {"label": "Native",             "color": "#4a90e2", "ls": "--", "marker": "o"},
+    ("rho", False):      {"label": r"Rho $\tau=1$",      "color": "#109665", "ls": "--", "marker": "s"},
+    ("rho_tau0", False): {"label": r"Rho $\tau=0$",      "color": "#c87500", "ls": ":",  "marker": "P"},
+    ("none", True):      {"label": "Native (Wind)",      "color": "#1f5aa6", "ls": "-",  "marker": "^"},
+    ("rho", True):       {"label": r"Rho $\tau=1$ (Wind)", "color": "#095c3d", "ls": "-",  "marker": "D"},
+    ("rho_tau0", True):  {"label": r"Rho $\tau=0$ (Wind)", "color": "#8f4d00", "ls": "-.", "marker": "X"},
 }
 
 PRETTY_SUBFORMULAS = {
