@@ -1,7 +1,7 @@
 #!/bin/bash
 # Stress test of the trained flocking policies (results/flocking/<native|robustness>/agents/<no_wind|wind>/)
 # under other wind, gusts and numbers of agents. Output: results/flocking/stresstest/seed_<N>/*.json
-# Usage: bash stresstest.sh stresstest
+# Usage: bash stresstest.sh <config file>
 
 SEEDS=(30 31 32 33 34)
 MODES=(rho none)
