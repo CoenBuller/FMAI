@@ -233,6 +233,4 @@ results/<navigation|flocking>/
     └── stresstest/              # flocking only: matrices and deltas of the stress test
 ```
 
-Run ids: navigation `ippo` (or the job id on the cluster), flocking `no_wind` and `wind`. The repo holds only the
-final run, `25097_IPPO_zones` and `25097_flocking_wind` (cluster job 25097). Without `SPLIT_RESULTS` a run is kept in
-`RESULTS_DIR/{agents,gifs,traces,error}/<run_id>/`; the compare, analyze and scaling scripts read that layout too.
+
