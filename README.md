@@ -75,7 +75,7 @@ uv run python -m experiments.summary --results results/navigation --run-id ippo
 For a quick check that everything runs, copy a zones yaml with `NUM_ENVS: 8`, `MAX_STEPS: 20`, `EPISODES: 16`,
 `MINIBATCH: 80`, `EVAL_EPISODES: 4`, `DEVICE: "cpu"` (a few seconds per run).
 
-## Flocking
+# Flocking
 
 `SCENARIO: "flocking"` (`src/environment/flocking.py`): the agents follow a target that moves as a random walk. They must
 stay in a band around it (`TARGET_RADIUS`, `EPSILON_T`), keep `AGENT_DISTANCE` from each other and match its speed
