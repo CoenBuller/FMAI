@@ -85,21 +85,17 @@ with the run id `no_wind` for training without wind and `wind` for training with
 | Yaml | Use |
 |---|---|
 | `flocking.yaml` | Training without wind (`modes: none, rho`) |
-| `flocking_wind.yaml` | Training with wind and gusts 0.15 |
 | `stresstest.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
 
 **1. Train.** Use the same entry point as navigation, with `--train true`. One call trains every mode of the yaml
-(native and ρ); use run id `no_wind` or `wind`, because the stress test and `plots.py` look for those:
+(native and ρ); use run id `no_wind`, because the stress test and `plots.py` look for those:
 
 ```bash
 export PYTHONPATH=src
 uv run python -m experiments.experiment --exp flocking.yaml      --seed 30 --seeds 5 --n_agents 3 --run-id no_wind --train true
-uv run python -m experiments.experiment --exp flocking_wind.yaml --seed 30 --seeds 5 --n_agents 3 --run-id wind    --train true
-uv run python -m experiments.experiment --exp flocking.yaml      --run-id no_wind --compare-only   # compare.png / .csv
-uv run python -m experiments.experiment --exp flocking_wind.yaml --run-id wind    --compare-only
 ```
 
-Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/<no_wind|wind>/flocking_<mode>_seed<N>.*`.
+Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/no_wind/flocking_<mode>_seed<N>.*`.
 `bash flocking_no_wind.sh flocking` and `bash flocking_wind.sh flocking_wind` do the same per seed (seeds 30–34,
 3 agents), with a log per run in `local_logs/`.
 
