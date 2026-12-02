@@ -106,8 +106,10 @@ of agents you give, and writes one JSON to
 Run the following commands to do the full one at a time stresstest of the policies under changing environment dynamics: changing number of agents,
 changing constant wind speed, and changing windgusts strenghts. 
 
-`bash stresstest.sh stresstest_flocking`
-`bash stresstest.sh stresstest_mdp_flocking`
+`bash stresstest.sh stresstest_flocking` and
+`bash stresstest.sh stresstest_mdp_flocking`. 
+
+Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this. 
 
 **3. Plots** (both take `--results`, default `results/flocking`):
 - `uv run python plotting/plots.py --run-ids no_wind`: sub-formula failure rates over training and final pass rate / return,
