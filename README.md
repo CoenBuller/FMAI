@@ -1,11 +1,13 @@
 
-# FMAI: robustness-shaped MARL on VMAS Navigation
+# FMAI: robustness-shaped MARL on VMAS Navigation & Flocking
+
+## Navigation
 
 We train IPPO agents on VMAS Navigation and compare two reward signals:
 the native VMAS reward and the robustness ρ of a qSFO spec.
 Every option is evaluated on the same spec-independent robustness, so the results are comparable.
 
-## The current experiment (LIACS cluster)
+### The current experiment (LIACS cluster)
 
 One job (`cluster.sbatch`) trains navigation with danger zones + inertia, seeds 1–5, under one run id `<job>_IPPO_zones`:
 native and the barrier spec (`IPPO_zones_barrier.yaml`, `BARRIER: true`) and the distance-only spec
@@ -32,7 +34,7 @@ scp.exe -r "l40s:/data/s3774740/fmai-results/navigation" results/            # e
 ssh.exe l40s 'scancel <jobid>'                                         # stop the job
 ```
 
-### Danger zones + inertia (`IPPO_zones_barrier.yaml`)
+#### Danger zones + inertia (`IPPO_zones_barrier.yaml`)
 
 An augmented Navigation (`src/environment/navigation.py`):
 - **Danger zones:** `N_ZONES: 2` circles (`ZONE_RADIUS: 0.25`) per episode, on the straight path of random agents, never on a spawn or goal. Agents can drive through them. They see zones through a second 12-ray LiDAR (`ZONE_LIDAR_RANGE: 0.6`, appended to the observation; inside a zone every ray reads 0).
@@ -49,7 +51,7 @@ An augmented Navigation (`src/environment/navigation.py`):
 
 Submit behind a running job: `SBATCH_ARGS="--dependency=afterany:<jobid>" bash submit.sh`.
 
-## Running locally
+### Running locally
 
 **Setup** (once): `uv sync`.
 Run all commands from this folder with `PYTHONPATH=src`. The zones yamls use `DEVICE: "cuda"`; set `DEVICE: "cpu"` without a GPU.
