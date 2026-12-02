@@ -95,6 +95,7 @@ Flocking uses the same results layout as navigation (see [Output](#output)): `re
 `bash flocking_no_wind.sh flocking`
 `bash flocking_no_wind.sh markovian_flocking.yaml`
 
+Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this.
 Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/no_wind/flocking_<mode>_seed<N>.*`.
 
 **2. Stress test**. This loads
@@ -109,13 +110,13 @@ changing constant wind speed, and changing windgusts strenghts.
 `bash stresstest.sh stresstest_flocking` and
 `bash stresstest.sh stresstest_mdp_flocking`. 
 
-Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this. 
+ Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this.
 
 **3. Plots** (both take `--results`, default `results/flocking`):
 - `uv run python plotting/plots.py --run-ids no_wind`: sub-formula failure rates over training and final pass rate / return,
   native vs ρ, to `results/<flocking/MDP_flocking>/comparison/<run_id>/flocking.png`.
 
-The following plotting function should be ran as specified below:
+**The following plotting function should be ran as specified below:**
 - `uv run python plotting/plot_oat.py  --results results/flocking --mdp-results results/MDP_flocking --trained no_wind --base-wind 0 --base-gust 0`: makes the plots of the
   one at a time stresstests. Results under `results/flocking/comparison/stresstest_oat_no_wind/`.
 
