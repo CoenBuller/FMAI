@@ -93,6 +93,7 @@ Flocking uses the same results layout as navigation (see [Output](#output)): `re
 **1. Train.** Train agents in the flocking environment with $\tau=1$, $\tau=0$, and native across 5 different seeds:
 
 `bash flocking_no_wind.sh flocking`
+`bash flocking_no_wind.sh markovian_flocking.yaml`
 
 Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/no_wind/flocking_<mode>_seed<N>.*`.
 
