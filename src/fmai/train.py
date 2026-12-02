@@ -47,7 +47,7 @@ def evaluate(eval_env, agent: Agent, spec, cfg: Config, training_episode: int, g
     rho_agent = rho_per_agent(spec, rollout) if spec is not None else sfo_rho(rollout["next", "agents", "info"])   # [E, A]
     rho_env = rho_agent.amin(dim=-1)                                     # the spec must hold for every agent
     if gif is not None:
-        title = f"{'native' if cfg.REWARD_MODE == 'none' else 'robustness'} | step {training_episode * cfg.MAX_STEPS:,}"
+        title = f"{option_dir(cfg)} | step {training_episode * cfg.MAX_STEPS:,}"
         save_eval_gif(rollout, gif, title=title, **gif_style(cfg))
     pass_rate, _ = ms((rho_env >= 0).float())
     ret_mean, ret_std = ms(ret.mean(dim=1))
@@ -107,7 +107,7 @@ def train(env, eval_env, agent, spec, spec_desc: list[str], cfg: Config, reward_
     modes = {"rho": "robustness", "none": "native reward"}
     mode = cfg.REWARD_MODE
     assert mode in modes, f"Possible modes are 'rho' or 'none'. You gave {mode}"
-    print(f"\n======= mode: {modes[mode]} =======")
+    print(f"\n======= Mode: {modes[mode]} | Device: {cfg.DEVICE} =======")
     stem = f"{cfg.SCENARIO}_{mode}_seed{cfg.SEED}"
     paths = create_paths(run_root(cfg), cfg.RUN_ID, stem)                   # see utils.run_root for the layout
 
