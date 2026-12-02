@@ -79,8 +79,7 @@ For a quick check that everything runs, copy a zones yaml with `NUM_ENVS: 8`, `M
 stay in a band around it (`TARGET_RADIUS`, `EPSILON_T`), keep `AGENT_DISTANCE` from each other and match its speed
 (`TARGET_REL_SPEED`, `EPSILON_V`, `V_MAX`), optionally under wind (`WIND_STRENGTH`, `WIND_GUST_STRENGTH`). The robustness
 reward uses flocking spec (`build_floc_spec` in `sfo.py`, recovery window `TAU_FLOCK`), not `GatedSpec`.
-Flocking uses the same results layout as navigation (see [Output](#output)): `results/flocking/<native|robustness>/`,
-with the run id `no_wind` for training without wind and `wind` for training with wind.
+Flocking uses the same results layout as navigation (see [Output](#output)): `results/flocking/<native|robustness>/`.
 
 | Yaml | Use |
 |---|---|
