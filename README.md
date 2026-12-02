@@ -78,49 +78,41 @@ For a quick check that everything runs, copy a zones yaml with `NUM_ENVS: 8`, `M
 `SCENARIO: "flocking"` (`src/environment/flocking.py`): the agents follow a target that moves as a random walk. They must
 stay in a band around it (`TARGET_RADIUS`, `EPSILON_T`), keep `AGENT_DISTANCE` from each other and match its speed
 (`TARGET_REL_SPEED`, `EPSILON_V`, `V_MAX`), optionally under wind (`WIND_STRENGTH`, `WIND_GUST_STRENGTH`). The robustness
-reward uses Coen's flocking spec (`build_floc_spec` in `sfo.py`, recovery window `TAU_FLOCK`), not `GatedSpec`.
+reward uses flocking spec (`build_floc_spec` in `sfo.py`, recovery window `TAU_FLOCK`), not `GatedSpec`.
 Flocking uses the same results layout as navigation (see [Output](#output)): `results/flocking/<native|robustness>/`,
 with the run id `no_wind` for training without wind and `wind` for training with wind.
 
 | Yaml | Use |
 |---|---|
 | `flocking.yaml` | Training without wind (`modes: none, rho`) |
-| `stresstest.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
+| `markovian_flocking.yaml` | Training without wind (`modes: none, rho`) |
+| `stresstest_flocking.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
+| `stresstest_mdp_flocking.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
 
-**1. Train.** Use the same entry point as navigation, with `--train true`. One call trains every mode of the yaml
-(native and ρ); use run id `no_wind`, because the stress test and `plots.py` look for those:
+**1. Train.** Train agents in the flocking environment with $\tau=1$, $\tau=0$, and native across 5 different seeds:
 
-```bash
-export PYTHONPATH=src
-uv run python -m experiments.experiment --exp flocking.yaml      --seed 30 --seeds 5 --n_agents 3 --run-id no_wind --train true
-```
+`bash flocking_no_wind.sh flocking`
 
 Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/no_wind/flocking_<mode>_seed<N>.*`.
-`bash flocking_no_wind.sh flocking` and `bash flocking_wind.sh flocking_wind` do the same per seed (seeds 30–34,
-3 agents), with a log per run in `local_logs/`.
 
-**2. Stress test** (no `--train`). This loads
-`results/flocking/<native|robustness>/agents/<wind|no_wind>/flocking_<mode>_seed<N>.pt` (`--wind_trained true|false`
-picks the run id; `--run-id` overrides it), evaluates the policy on `EVAL_EPISODES` new envs with the wind and number
+**2. Stress test**. This loads
+`results/flocking/<native|robustness>/agents/<wind|no_wind>/flocking_<mode>_seed<N>.pt`,
+evaluates the policy on `EVAL_EPISODES` new envs with the wind and number
 of agents you give, and writes one JSON to
 `results/flocking/stresstest/seed_<N>/<mode>_<windtrained|nowindtrained>_n<A>_wind_<w>_gust_<g>.json`:
 
-```bash
-uv run python -m experiments.experiment --exp stresstest.yaml --mode rho --seed 30 --n_agents 6 \
-    --wind_trained true --wind_strength 0.22 --wind_gust_strength 0.22
-```
+Run the following commands to do the full one at a time stresstest of the policies under changing environment dynamics: changing number of agents,
+changing constant wind speed, and changing windgusts strenghts. 
 
-`bash stresstest.sh stresstest` runs the full grid: modes × seeds × 4–6 agents × trained with/without wind × wind × gusts.
+`bash stresstest.sh stresstest_flocking`
+`bash stresstest.sh stresstest_mdp_flocking`
 
 **3. Plots** (both take `--results`, default `results/flocking`):
-- `python plot_stresstest.py`: reads `stresstest/seed_*/*.json` and writes the pass-rate and return matrices
-  (wind × gusts × number of agents) and the ρ − native deltas to `comparison/stresstest/`. It also prints a summary table.
-- `python plots.py [--run-ids no_wind wind]`: sub-formula failure rates over training and final pass rate / return,
-  native vs ρ, to `comparison/<run_id>/flocking.png`.
-- `python gif_to_png.py <gif> [out.png]`: a contact sheet (a grid of 12 frames) of a GIF, for the report.
+- `uv run python plotting/plots.py --run-ids no_wind`: sub-formula failure rates over training and final pass rate / return,
+  native vs ρ, to `results/<flocking/MDP_flocking>/comparison/<run_id>/flocking.png`.
+- `uv run python plotting/plot_oat.py  --results results/flocking --mdp-results results/MDP_flocking --trained no_wind --base-wind 0 --base-gust 0`: makes the plots of the
+  one at a time stresstests. Results under `results/flocking/comparison/stresstest_oat_no_wind/`.
 
-`analyze.py`, `scaling.py` and `summary.py` are built for navigation (the gated spec and zones); don't use them on
-flocking runs.
 
 ## Flags
 
