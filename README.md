@@ -1,16 +1,13 @@
-### To-Do
 
-- Test policy on an environment with an increased number of agents. 
-- Test policy on an environment with stronger wind/wind gusts.
-- Test policy on an environment where the target is moving faster with sharper turns. -> wont do that
+# FMAI: robustness-shaped MARL on VMAS Navigation & Flocking
 
-# FMAI: robustness-shaped MARL on VMAS Navigation
+## Navigation
 
 We train IPPO agents on VMAS Navigation and compare two reward signals:
 the native VMAS reward and the robustness ρ of a qSFO spec.
 Every option is evaluated on the same spec-independent robustness, so the results are comparable.
 
-## The current experiment (LIACS cluster)
+### The current experiment (LIACS cluster)
 
 One job (`cluster.sbatch`) trains navigation with danger zones + inertia, seeds 1–5, under one run id `<job>_IPPO_zones`:
 native and the barrier spec (`IPPO_zones_barrier.yaml`, `BARRIER: true`) and the distance-only spec
@@ -37,7 +34,7 @@ scp.exe -r "l40s:/data/s3774740/fmai-results/navigation" results/            # e
 ssh.exe l40s 'scancel <jobid>'                                         # stop the job
 ```
 
-### Danger zones + inertia (`IPPO_zones_barrier.yaml`)
+#### Danger zones + inertia (`IPPO_zones_barrier.yaml`)
 
 An augmented Navigation (`src/environment/navigation.py`):
 - **Danger zones:** `N_ZONES: 2` circles (`ZONE_RADIUS: 0.25`) per episode, on the straight path of random agents, never on a spawn or goal. Agents can drive through them. They see zones through a second 12-ray LiDAR (`ZONE_LIDAR_RANGE: 0.6`, appended to the observation; inside a zone every ray reads 0).
@@ -54,7 +51,7 @@ An augmented Navigation (`src/environment/navigation.py`):
 
 Submit behind a running job: `SBATCH_ARGS="--dependency=afterany:<jobid>" bash submit.sh`.
 
-## Running locally
+### Running locally
 
 **Setup** (once): `uv sync`.
 Run all commands from this folder with `PYTHONPATH=src`. The zones yamls use `DEVICE: "cuda"`; set `DEVICE: "cpu"` without a GPU.
@@ -78,58 +75,51 @@ uv run python -m experiments.summary --results results/navigation --run-id ippo
 For a quick check that everything runs, copy a zones yaml with `NUM_ENVS: 8`, `MAX_STEPS: 20`, `EPISODES: 16`,
 `MINIBATCH: 80`, `EVAL_EPISODES: 4`, `DEVICE: "cpu"` (a few seconds per run).
 
-## Flocking
+# Flocking
 
 `SCENARIO: "flocking"` (`src/environment/flocking.py`): the agents follow a target that moves as a random walk. They must
 stay in a band around it (`TARGET_RADIUS`, `EPSILON_T`), keep `AGENT_DISTANCE` from each other and match its speed
 (`TARGET_REL_SPEED`, `EPSILON_V`, `V_MAX`), optionally under wind (`WIND_STRENGTH`, `WIND_GUST_STRENGTH`). The robustness
-reward uses Coen's flocking spec (`build_floc_spec` in `sfo.py`, recovery window `TAU_FLOCK`), not `GatedSpec`.
-Flocking uses the same results layout as navigation (see [Output](#output)): `results/flocking/<native|robustness>/`,
-with the run id `no_wind` for training without wind and `wind` for training with wind.
+reward uses flocking spec (`build_floc_spec` in `sfo.py`, recovery window `TAU_FLOCK`), not `GatedSpec`.
+Flocking uses the same results layout as navigation (see [Output](#output)): `results/flocking/<native|robustness>/`.
 
 | Yaml | Use |
 |---|---|
 | `flocking.yaml` | Training without wind (`modes: none, rho`) |
-| `flocking_wind.yaml` | Training with wind and gusts 0.15 |
-| `stresstest.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
+| `markovian_flocking.yaml` | Training without wind (`modes: none, rho`) |
+| `stresstest_flocking.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
+| `stresstest_mdp_flocking.yaml` | Evaluating saved policies under other wind / numbers of agents (`EVAL_EPISODES: 1000`) |
 
-**1. Train.** Use the same entry point as navigation, with `--train true`. One call trains every mode of the yaml
-(native and ρ); use run id `no_wind` or `wind`, because the stress test and `plots.py` look for those:
+**1. Train.** Train agents in the flocking environment with $\tau=1$, $\tau=0$, and native across 5 different seeds:
 
-```bash
-export PYTHONPATH=src
-uv run python -m experiments.experiment --exp flocking.yaml      --seed 30 --seeds 5 --n_agents 3 --run-id no_wind --train true
-uv run python -m experiments.experiment --exp flocking_wind.yaml --seed 30 --seeds 5 --n_agents 3 --run-id wind    --train true
-uv run python -m experiments.experiment --exp flocking.yaml      --run-id no_wind --compare-only   # compare.png / .csv
-uv run python -m experiments.experiment --exp flocking_wind.yaml --run-id wind    --compare-only
-```
+`bash flocking_no_wind.sh flocking`
+`bash flocking_no_wind.sh markovian_flocking.yaml`
 
-Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/<no_wind|wind>/flocking_<mode>_seed<N>.*`.
-`bash flocking_no_wind.sh flocking` and `bash flocking_wind.sh flocking_wind` do the same per seed (seeds 30–34,
-3 agents), with a log per run in `local_logs/`.
+Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this.
+Each run writes `results/flocking/<native|robustness>/{agents,gifs,traces}/no_wind/flocking_<mode>_seed<N>.*`.
 
-**2. Stress test** (no `--train`). This loads
-`results/flocking/<native|robustness>/agents/<wind|no_wind>/flocking_<mode>_seed<N>.pt` (`--wind_trained true|false`
-picks the run id; `--run-id` overrides it), evaluates the policy on `EVAL_EPISODES` new envs with the wind and number
+**2. Stress test**. This loads
+`results/flocking/<native|robustness>/agents/<wind|no_wind>/flocking_<mode>_seed<N>.pt`,
+evaluates the policy on `EVAL_EPISODES` new envs with the wind and number
 of agents you give, and writes one JSON to
 `results/flocking/stresstest/seed_<N>/<mode>_<windtrained|nowindtrained>_n<A>_wind_<w>_gust_<g>.json`:
 
-```bash
-uv run python -m experiments.experiment --exp stresstest.yaml --mode rho --seed 30 --n_agents 6 \
-    --wind_trained true --wind_strength 0.22 --wind_gust_strength 0.22
-```
+Run the following commands to do the full one at a time stresstest of the policies under changing environment dynamics: changing number of agents,
+changing constant wind speed, and changing windgusts strenghts. 
 
-`bash stresstest.sh stresstest` runs the full grid: modes × seeds × 4–6 agents × trained with/without wind × wind × gusts.
+`bash stresstest.sh stresstest_flocking` and
+`bash stresstest.sh stresstest_mdp_flocking`. 
+
+ Both can be ran simultaneously on a single GPU with 8GB of RAM. Recommended to use tmux for this.
 
 **3. Plots** (both take `--results`, default `results/flocking`):
-- `python plot_stresstest.py`: reads `stresstest/seed_*/*.json` and writes the pass-rate and return matrices
-  (wind × gusts × number of agents) and the ρ − native deltas to `comparison/stresstest/`. It also prints a summary table.
-- `python plots.py [--run-ids no_wind wind]`: sub-formula failure rates over training and final pass rate / return,
-  native vs ρ, to `comparison/<run_id>/flocking.png`.
-- `python gif_to_png.py <gif> [out.png]`: a contact sheet (a grid of 12 frames) of a GIF, for the report.
+- `uv run python plotting/plots.py --run-ids no_wind`: sub-formula failure rates over training and final pass rate / return,
+  native vs ρ, to `results/<flocking/MDP_flocking>/comparison/<run_id>/flocking.png`.
 
-`analyze.py`, `scaling.py` and `summary.py` are built for navigation (the gated spec and zones); don't use them on
-flocking runs.
+**The following plotting function should be ran as specified below:**
+- `uv run python plotting/plot_oat.py  --results results/flocking --mdp-results results/MDP_flocking --trained no_wind --base-wind 0 --base-gust 0`: makes the plots of the
+  one at a time stresstests. Results under `results/flocking/comparison/stresstest_oat_no_wind/`.
+
 
 ## Flags
 
@@ -249,6 +239,4 @@ results/<navigation|flocking>/
     └── stresstest/              # flocking only: matrices and deltas of the stress test
 ```
 
-Run ids: navigation `ippo` (or the job id on the cluster), flocking `no_wind` and `wind`. The repo holds only the
-final run, `25097_IPPO_zones` and `25097_flocking_wind` (cluster job 25097). Without `SPLIT_RESULTS` a run is kept in
-`RESULTS_DIR/{agents,gifs,traces,error}/<run_id>/`; the compare, analyze and scaling scripts read that layout too.
+
